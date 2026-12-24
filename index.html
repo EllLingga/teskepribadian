@@ -608,9 +608,12 @@ document.addEventListener('pointerup',()=>clearTimeout(hold));
 document.addEventListener('click',e=>{if(held&&e.target.closest('.bar>.send-button')){held=false;e.stopPropagation();e.preventDefault()}},true);
 
 function showStory(u,s,mine){
- const o=h('div',{class:'story'},h('b',{},u.name),h('small',{},time(s.t)),s.photo?h('img',{src:s.photo,alt:''}):null,s.text||'',
-  mine?btn('Hapus status',async()=>{await R('status/'+me.uid).remove();o.remove();stories()}):null,btn('Tutup',()=>o.remove()));
- document.body.append(o);if(!mine)setTimeout(()=>o.remove(),6000);
+ const o=h('div',{class:'story'},h('div',{class:'story-progress'},h('i',{})),
+  h('div',{class:'story-head'},avatar(u),h('span',{},h('b',{},u.name),h('small',{},time(s.t))),btn('×',()=>o.remove(),'story-close')),
+  h('div',{class:'story-content'},s.photo?h('img',{src:s.photo,alt:''}):null,s.text?h('p',{},s.text):null),
+  mine?btn('Hapus status',async()=>{await R('status/'+me.uid).remove();o.remove();stories()}):null);
+ document.body.append(o);
+ if(!mine){const bar=o.querySelector('.story-progress i');requestAnimationFrame(()=>bar.style.width='100%');setTimeout(()=>o.remove(),6000)}
 }
 function addStory(){
  const file=h('input',{type:'file',accept:'image/*',hidden:''});
@@ -622,8 +625,13 @@ async function stories(){
  const row=listPane?.querySelector('.stories');if(!row)return;
  const ids=[me.uid,...Object.keys(await val('contacts/'+me.uid)||{})];
  const all=await Promise.all(ids.map(async id=>[id,await val('status/'+id),await val('users/'+id)]));
- row.replaceChildren(...all.map(([id,s,u])=>{const live=s&&Date.now()-s.t<864e5,mine=id==me.uid;if(!u||(!live&&!mine))return '';
-  return h('button',{onclick:()=>live?showStory(u,s,mine):addStory()},avatar(u),mine?(live?'Status saya':'Tambah status'):u.name)}));
+ row.replaceChildren(...all.map(([id,s,u])=>{
+  const live=!!(s&&s.t&&Date.now()-s.t<864e5),mine=id===me.uid;
+  if(!u||(!live&&!mine))return null;
+  return h('button',{class:live?'has-story':'no-story',onclick:()=>live?showStory(u,s,mine):addStory()},
+    h('span',{class:'story-avatar'},avatar(u)),
+    h('span',{class:'story-name'},mine?(live?'Status saya':'Tambah status'):(u.name||'Pengguna')));
+ }).filter(Boolean));
 }
 const main0=main;
 main=function(){main0();const edit=listPane.querySelector('header button:last-child');edit.replaceChildren(svgIcon('compose',24));
@@ -634,5 +642,74 @@ openChat=async function(peer){await open1(peer);if(current!=cidOf(peer))return;
  const side=chatPane.querySelector('.head-side:last-child');if(!side||side.classList.contains('calls'))return;side.classList.add('calls');
  const soon=(n,t)=>h('button',{title:t,onclick:()=>toast(t+' segera hadir')},svgIcon(n,24));
  side.prepend(soon('phone','Panggilan suara'),soon('video','Panggilan video'))};
+</script>
+
+<style id="targeted-imessage-fixes">
+/* Composer: microphone when empty, send arrow only when text exists */
+.bar>.icon-button[title="Pesan suara"]{display:grid!important}
+.bar>.send-button{display:none!important}
+.bar.typed>.icon-button[title="Pesan suara"]{display:none!important}
+.bar.typed>.send-button{display:grid!important}
+.bar .rec{display:flex!important}
+.bar input{min-width:0;flex:1}
+
+/* Message tails: one clean iMessage tail, without the detached blue notch */
+.msg .bub{position:relative;isolation:isolate;overflow:visible}
+.msg.tail .bub::before{content:none!important}
+.msg.tail .bub::after{content:"";position:absolute;bottom:0;width:13px;height:17px;clip-path:none!important;z-index:-1}
+.msg.tail:not(.me) .bub::after{
+ left:-5px;right:auto;background:var(--in);
+ border-radius:0 0 12px 2px;transform:skewY(-24deg);transform-origin:bottom right
+}
+.msg.tail.me .bub::after{
+ right:-5px;left:auto;background:#0a84ff;
+ border-radius:0 0 2px 12px;transform:skewY(24deg);transform-origin:bottom left
+}
+.msg:not(.tail) .bub::after{content:none!important}
+.msg{max-width:100%}
+.msg .bub{max-width:min(78%,520px);overflow-wrap:anywhere}
+.msg>small{min-height:0;line-height:1.25}
+
+/* Status row and viewer */
+.stories{align-items:flex-start;min-height:90px;padding-top:8px}
+.stories button{width:66px;max-width:66px;white-space:normal;text-align:center;line-height:1.2}
+.story-avatar{width:62px;height:62px;display:grid;place-items:center;border-radius:50%;padding:3px}
+.story-avatar .av{width:56px;height:56px}
+.stories .has-story .story-avatar{background:conic-gradient(#0a84ff,#7b61ff,#ff4f91,#0a84ff)}
+.stories .no-story .story-avatar{border:2px dashed var(--sub)}
+.stories .story-name{max-width:66px;overflow:hidden;text-overflow:ellipsis}
+.story{padding:env(safe-area-inset-top) 18px calc(20px + env(safe-area-inset-bottom));justify-content:flex-start;gap:0;text-align:left}
+.story-progress{height:3px;width:100%;background:#ffffff55;border-radius:9px;overflow:hidden;margin:8px 0 14px;flex:none}
+.story-progress i{display:block;width:0;height:100%;background:#fff;transition:width 6s linear}
+.story-head{display:flex;align-items:center;gap:10px;width:100%;font-size:14px;flex:none}
+.story-head .av{width:38px;height:38px}
+.story-head span:nth-child(2){display:flex;flex-direction:column;gap:3px;flex:1}
+.story-head small{color:#ffffffa8}
+.story-close{color:#fff!important;font-size:30px;padding:4px 10px}
+.story-content{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.story-content img{max-width:100%;max-height:78%;object-fit:contain;border-radius:12px}
+.story-content p{font-size:24px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+</style>
+<script>
+(()=>{
+ const syncComposer=()=>{
+  const bar=chatPane?.querySelector('.bar');
+  const input=bar?.querySelector('input');
+  if(!bar||!input)return;
+  bar.classList.toggle('typed',!!input.value.trim());
+ };
+ const attachComposer=()=>{
+  const bar=chatPane?.querySelector('.bar'),input=bar?.querySelector('input');
+  if(!bar||!input)return;
+  syncComposer();
+  input.addEventListener('input',syncComposer);
+  input.addEventListener('keyup',syncComposer);
+  input.addEventListener('change',syncComposer);
+  bar.querySelector('.send-button')?.addEventListener('click',()=>setTimeout(syncComposer,0));
+ };
+ const priorOpen=openChat;
+ openChat=async function(peer){await priorOpen(peer);attachComposer()};
+ document.addEventListener('input',e=>{if(e.target.matches('.bar input'))syncComposer()});
+})();
 </script>
 </body></html>
