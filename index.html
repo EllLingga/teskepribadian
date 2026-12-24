@@ -82,6 +82,36 @@ header{min-height:64px;padding-top:calc(12px + env(safe-area-inset-top));padding
 .sheet.context-menu>div{width:min(88vw,370px);max-height:78vh;border-radius:22px;padding:8px 0 10px;background:rgba(43,43,46,.96);color:#fff;border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 55px #0008;gap:0}
 .sheet.context-menu>div>button{color:#fff;text-align:left;padding:15px 18px;min-height:54px;border-bottom:1px solid rgba(255,255,255,.10);display:flex;align-items:center;gap:14px;font-size:16px;font-weight:500}
 .sheet.context-menu .menu-danger{color:#ff6682}
+
+/* Smooth navigation and iOS-style anchored message actions */
+#app .page{animation:page-enter .34s cubic-bezier(.22,.75,.25,1) both}
+#app.open>.page+.page{animation:chat-enter .32s cubic-bezier(.22,.75,.25,1) both}
+.row{transition:background .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+button,.icon-button,.send-button{transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease,background .2s ease}
+button:active,.icon-button:active,.send-button:active{transform:scale(.93);opacity:.78}
+.msg{transition:opacity .18s ease,filter .18s ease}
+.msg .bub{transform-origin:center;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease}
+.msg .bub:active{transform:scale(.985)}
+.context-dim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.38);animation:context-fade .16s ease both}
+.context-dim.blur-others~#toast{z-index:100}
+.msg.context-target{position:relative;z-index:72;filter:none!important;opacity:1!important}
+.msg.context-target .bub{position:relative;z-index:73;filter:none!important;box-shadow:0 5px 22px #0004;transform:scale(1.025)}
+#app.context-active .page>*:not(.scroll){filter:blur(2px);transition:filter .16s ease}
+#app.context-active .scroll .msg:not(.context-target){filter:blur(2px);opacity:.68;transition:filter .16s ease,opacity .16s ease}
+#app.context-active .bar{filter:blur(2px)}
+.context-pop{position:fixed;z-index:74;width:min( min(340px, calc(100vw - 34px)), 340px);max-height:min(68vh,560px);overflow:auto;border-radius:19px;background:rgba(43,43,46,.97);color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 48px #0008;backdrop-filter:blur(24px) saturate(1.25);-webkit-backdrop-filter:blur(24px) saturate(1.25);animation:context-pop .2s cubic-bezier(.2,.8,.2,1) both}
+.context-pop .reaction-row{display:flex;justify-content:space-around;align-items:center;padding:8px 8px 10px;border-bottom:1px solid #ffffff18}
+.context-pop .reaction-row button{font-size:24px;line-height:1;padding:6px;border:0;min-width:38px}
+.context-pop>button{width:100%;min-height:49px;padding:12px 16px;display:flex;align-items:center;gap:13px;color:#fff;text-align:left;border:0;border-bottom:1px solid #ffffff13;font-size:16px;font-weight:450;background:transparent}
+.context-pop>button:last-child{border-bottom:0}
+.context-pop>button .menu-icon{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.context-pop>button.menu-danger{color:#ff6682}
+.context-pop>button:active{background:#ffffff12}
+@keyframes page-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes chat-enter{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
+@keyframes context-fade{from{opacity:0}to{opacity:1}}
+@keyframes context-pop{from{opacity:0;transform:translateY(-7px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){#app .page,.context-dim,.context-pop{animation:none!important}*,*:before,*:after{transition-duration:.01ms!important}}
 </style></head><body>
 <div id="app"></div><div id="toast" role="status"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -121,6 +151,7 @@ const avatar=u=>h('span',{class:'av',style:'background:'+(u.color||'#888')},u.ph
 const time=t=>t?new Date(t).toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'}):'';
 function theme(v){if(v)localStorage.theme=v;const t=localStorage.theme||'system';document.documentElement.dataset.theme=t=='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):t}
 theme();matchMedia('(prefers-color-scheme:dark)').onchange=()=>theme();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.context-dim')?.remove();document.querySelector('.context-pop')?.remove();document.querySelector('.context-target')?.classList.remove('context-target');app.classList.remove('context-active');document.querySelector('.sheet')?.remove()}});
 const screen=(...k)=>{app.className='';app.replaceChildren(h('div',{class:'form'},...k))};
 
 const DOMAIN='@messages.example.com';
@@ -181,7 +212,7 @@ async function contacts(){
  const all=await Promise.all(ids.map(async id=>[id,await val('users/'+id)]));
  sheet(h('b',{},'Kontak'),btn('＋ Tambah kontak',addContact),btn('＋ Grup baru',newGroup),...all.filter(x=>x[1]).map(([id,u])=>btn(u.name+' (@'+u.username+')',()=>openChat(id))));
 }
-function sheet(...items){const panel=h('div',{},...items);panel.onclick=e=>e.stopPropagation();const s=h('div',{class:'sheet',onclick:()=>s.remove()},panel);document.body.append(s);return s}
+function sheet(...items){document.querySelector('.context-dim')?.remove();document.querySelector('.context-pop')?.remove();document.querySelector('.context-target')?.classList.remove('context-target');app.classList.remove('context-active');const panel=h('div',{},...items);panel.onclick=e=>e.stopPropagation();const s=h('div',{class:'sheet',onclick:()=>s.remove()},panel);document.body.append(s);return s}
 const pref=(k,v)=>{if(v!==undefined)localStorage[k]=v;return localStorage[k]};
 function look(){document.documentElement.style.setProperty('--fs',(pref('fs')||16)+'px')}
 look();
@@ -249,6 +280,7 @@ async function favorites(){const v=Object.values(await val('fav/'+me.uid)||{});s
 
 async function openChat(peer){
  const cid=cidOf(peer),group=peer.startsWith('g_'),base='chats/'+cid;
+ closeMessageMenu();
  current=cid;
  if(!group)await R(base+'/members').set({[me.uid]:true,[peer]:true}).catch(()=>{});
  const names={};if(group)for(const id in await val(base+'/members'))names[id]=(await val(`users/${id}/name`))||'?';
@@ -261,32 +293,54 @@ async function openChat(peer){
   const latest=id=>Object.keys(msgs).sort().pop()==id;
  function draw(id){const m=msgs[id],el=els[id];if(!m||!el)return;el.hidden=!!hidden[id];const mine=m.from==me.uid;el.className='msg'+(mine?' me':'');
   const b=h('div',{class:'bub'},group&&!mine&&h('small',{},(names[m.from]||'?')+'\n'),m.reply&&h('div',{class:'quote'},m.reply),media(m),m.del?'Pesan dihapus':m.text);
-  let timer=null,pressX=0,pressY=0,longFired=false;b.oncontextmenu=e=>{e.preventDefault();menu(id)};b.onpointerdown=e=>{longFired=false;pressX=e.clientX;pressY=e.clientY;timer=setTimeout(()=>{longFired=true;menu(id)},520)};b.onpointermove=e=>{if(Math.abs(e.clientX-pressX)>10||Math.abs(e.clientY-pressY)>10)clearTimeout(timer)};b.onpointerup=b.onpointercancel=()=>clearTimeout(timer);b.onclick=e=>{if(longFired){e.preventDefault();e.stopPropagation();longFired=false}};
+  let timer=null,pressX=0,pressY=0,longFired=false;b.oncontextmenu=e=>{e.preventDefault();longFired=true;menu(id)};b.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;longFired=false;pressX=e.clientX;pressY=e.clientY;timer=setTimeout(()=>{longFired=true;menu(id)},520)};b.onpointermove=e=>{if(Math.abs(e.clientX-pressX)>9||Math.abs(e.clientY-pressY)>9)clearTimeout(timer)};b.onpointerup=b.onpointercancel=()=>clearTimeout(timer);b.onclick=e=>{if(longFired){e.preventDefault();e.stopPropagation();longFired=false}};
   const st=sending.has(id)?'Mengirim…':group?'Terkirim':read>=m.t?'Dibaca':delivered>=m.t?'Tersampaikan':'Terkirim';
   const day=new Date(m.t).toDateString();el.dataset.day=day;
   el.replaceChildren(...(el.previousElementSibling?.dataset.day!=day?[h('small',{class:'sep'},new Date(m.t).toLocaleDateString('id',{weekday:'long',day:'numeric',month:'long'}))]:[]),b,h('small',{},[Object.values(react[id]||{}).join(''),time(m.t),m.edited?'diedit':'',mine?st:''].filter(Boolean).join(' ')))}
  const all=()=>Object.keys(msgs).forEach(draw);
+ function closeMessageMenu(){
+  document.querySelector('.context-dim')?.remove();
+  document.querySelector('.context-pop')?.remove();
+  document.querySelector('.context-target')?.classList.remove('context-target');
+  app.classList.remove('context-active');
+ }
  function menu(id){
-  if(document.querySelector('.sheet'))return;
+  if(document.querySelector('.context-pop'))return;
   const m=msgs[id];if(!m)return;
+  const target=els[id];if(!target)return;
+  const bubble=target.querySelector('.bub');if(!bubble)return;
   const ref=R(`${base}/msgs/${id}`),mine=m.from==me.uid&&!m.del;
-  const reactions=h('div',{class:'reaction-row'},...['❤️','👍','👎','😂','‼️','❓'].map(x=>btn(x,async()=>{await R(`${base}/react/${id}/${me.uid}`).set(x);document.querySelector('.sheet')?.remove()})));
+  const rect=bubble.getBoundingClientRect();
+  const pop=h('div',{class:'context-pop'});
+  const dim=h('div',{class:'context-dim',onclick:closeMessageMenu});
+  const reactions=h('div',{class:'reaction-row'},...['❤️','👍','👎','😂','‼️','❓'].map(x=>btn(x,async()=>{try{await R(`${base}/react/${id}/${me.uid}`).set(x)}catch(e){err(e)}closeMessageMenu()})));
+  pop.append(reactions);
   const action=(title,ico,fn,danger=false)=>{
    const b=h('button',{class:danger?'menu-danger':''},svgIcon(ico,21),h('span',{},title));
-   b.onclick=async()=>{document.querySelector('.sheet')?.remove();try{await fn()}catch(e){err(e)}};
+   b.onclick=async()=>{closeMessageMenu();try{await fn()}catch(e){err(e)}};
    return b;
   };
-  const menuOverlay=sheet(reactions,
-   !m.del&&action('Reply','reply',()=>{reply=label(m);note.textContent='Membalas: '+reply.slice(0,60);inp.focus()}),
-   !m.del&&action('Forward','forward',()=>forward(m)),
-   !m.del&&action('Copy','copy',()=>navigator.clipboard?.writeText(m.text||'').then(()=>toast('Disalin'))),
-   action('Info','info',()=>toast('Dikirim '+new Date(m.t).toLocaleString('id')+(m.edited?', diedit':'')+(mine?(read>=m.t?', dibaca':delivered>=m.t?', tersampaikan':', terkirim'):''))),
-   !m.del&&action('Star','star',async()=>{await R(`fav/${me.uid}/${id}`).set(m);toast('Disimpan')}),
-   !m.del&&action('Pin','pin',()=>R(base+'/pin').set(id)),
-   mine&&!m.url&&action('Edit','edit',()=>{edit=id;inp.value=m.text||'';note.textContent='Mengedit pesan';inp.focus()}),
-   mine&&action('Delete','trash',async()=>{if(confirm('Hapus pesan untuk semua?')){await ref.update({del:true,text:'',img:null,url:null,kind:null,name:null,reply:null});if(latest(id))await preview(peer,'Pesan dihapus',m.t)}},true),
-   !mine&&action('Hide for me','trash',()=>R(`hidden/${me.uid}/${id}`).set(true),true)
-  );menuOverlay.classList.add('context-menu');
+  if(!m.del)pop.append(action('Reply','reply',()=>{reply=label(m);note.textContent='Membalas: '+reply.slice(0,60);inp.focus()}));
+  if(!m.del)pop.append(action('Forward','forward',()=>forward(m)));
+  if(!m.del)pop.append(action('Copy','copy',()=>navigator.clipboard?.writeText(m.text||'').then(()=>toast('Disalin'))));
+  pop.append(action('Info','info',()=>toast('Dikirim '+new Date(m.t).toLocaleString('id')+(m.edited?', diedit':'')+(mine?(read>=m.t?', dibaca':delivered>=m.t?', tersampaikan':', terkirim'):''))));
+  if(!m.del)pop.append(action('Star','star',async()=>{await R(`fav/${me.uid}/${id}`).set(m);toast('Disimpan')}));
+  if(!m.del)pop.append(action('Pin','pin',()=>R(base+'/pin').set(id)));
+  if(mine&&!m.url)pop.append(action('Edit','edit',()=>{edit=id;inp.value=m.text||'';note.textContent='Mengedit pesan';inp.focus()}));
+  if(mine)pop.append(action('Delete','trash',async()=>{if(confirm('Hapus pesan untuk semua?')){await ref.update({del:true,text:'',img:null,url:null,kind:null,name:null,reply:null});if(latest(id))await preview(peer,'Pesan dihapus',m.t)}},true));
+  if(!mine)pop.append(action('Hide for me','trash',()=>R(`hidden/${me.uid}/${id}`).set(true),true));
+
+  target.classList.add('context-target');app.classList.add('context-active');
+  document.body.append(dim,pop);
+  const width=Math.min(340,window.innerWidth-34);
+  let left=target.classList.contains('me')?rect.right-width:rect.left;
+  left=Math.max(17,Math.min(window.innerWidth-width-17,left));
+  pop.style.width=width+'px';pop.style.left=left+'px';
+  const desiredTop=rect.bottom+10;
+  const maxTop=window.innerHeight-pop.offsetHeight-18;
+  let top=desiredTop;
+  if(top>maxTop)top=Math.max(16,rect.top-pop.offsetHeight-10);
+  pop.style.top=top+'px';
  }
  async function send(text,extra){
   if(edit&&!extra){const id=edit;edit=null;note.textContent='';await R(`${base}/msgs/${id}`).update({text,edited:true});if(latest(id))await preview(peer,text,msgs[id].t);return}
