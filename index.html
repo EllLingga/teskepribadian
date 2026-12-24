@@ -767,4 +767,94 @@ openChat=async function(peer){await open1(peer);if(current!=cidOf(peer))return;
  document.addEventListener('input',e=>{if(e.target.matches('.bar input'))syncComposer()});
 })();
 </script>
+<style>
+/* Bubble iMessage */
+#app .msg{padding:1px 16px}
+#app .msg.tail{margin-bottom:8px}
+#app .msg .bub{border-radius:18px!important;padding:7px 12px;max-width:75%;font-size:var(--fs,17px);line-height:1.3;margin:0}
+#app .msg.me .bub{background:#0a84ff}
+#app .msg .bub::before{content:none!important}
+#app .msg.tail .bub::after{content:""!important;position:absolute;z-index:-1;bottom:0;left:auto;right:-6px;width:17px;height:20px;border-radius:0;transform:none;background:#0a84ff;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 20'%3E%3Cpath d='M0 0H11C11 10 13 16 17 19C12 21 6 19 2 15L0 14Z'/%3E%3C/svg%3E") 0 0/100% 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 20'%3E%3Cpath d='M0 0H11C11 10 13 16 17 19C12 21 6 19 2 15L0 14Z'/%3E%3C/svg%3E") 0 0/100% 100%}
+#app .msg.tail:not(.me) .bub::after{right:auto;left:-6px;background:var(--in);transform:scaleX(-1)}
+#app .msg .bub.deleted-message::after{content:none!important}
+#app .msg .bub:has(>img:only-child,>video:only-child){padding:0;background:none}
+#app .msg .bub:has(>img:only-child,>video:only-child)::after{content:none!important}
+#app .bub>img,#app .bub>video{border-radius:18px}
+
+/* Composer */
+#app .bar>.send-button,#app .bar.typed>[title="Pesan suara"]{display:none!important}
+#app .bar.typed>.send-button{display:grid!important}
+
+/* Story dan foto profil */
+.av{overflow:hidden;flex:none}
+.av img{max-width:100%!important;max-height:none!important}
+.story{height:100dvh}
+.story .story-head .av{width:40px;height:40px;flex:none}
+.story .av img{width:100%!important;height:100%!important;border-radius:50%;object-fit:cover}
+.story .story-content{position:relative;padding:0;margin:12px 0}
+.story .story-content.has-photo>img{position:absolute;inset:0;width:100%;height:100%;max-height:100%!important;object-fit:contain}
+.story .story-content.has-photo>p{position:absolute;bottom:0;left:0;right:0;background:#0008;font-size:18px}
+
+/* Ikon pengganti emoji */
+.ic{width:1.2em;height:1.2em;vertical-align:-.2em;flex:none}
+#app .deleted-copy::before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M6 18 18 6'/%3E%3C/svg%3E") center/contain;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M6 18 18 6'/%3E%3C/svg%3E") center/contain}
+
+/* Fitur baru */
+.typing{align-self:flex-start;flex:none;margin:6px 16px;padding:13px 14px;display:flex;gap:4px;width:max-content;background:var(--in);border-radius:18px}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--sub);animation:dot 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes dot{30%{opacity:.3;transform:translateY(-3px)}}
+#down{position:fixed;right:14px;bottom:82px;z-index:15;width:38px;height:38px;border-radius:50%;background:var(--card);box-shadow:0 3px 12px #0005;display:none;place-items:center;font-size:18px}
+</style>
+<script>
+(()=>{
+const P={back:'M15 4 7 12l8 8',next:'m9 5 7 7-7 7',down:'m5 9 7 7 7-7',plus:'M12 5v14M5 12h14',x:'M6 6l12 12M18 6 6 18',more:'M5 12h.01M12 12h.01M19 12h.01',pin:'M8 3h8l-1 6 3 3v2H6v-2l3-3zM12 14v7',map:'M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',out:'M7 17 17 7M8 7h9v9'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n=='more'?3.5:2}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+
+/* Ganti simbol/emoji di tombol dengan SVG */
+const swap=(sel,re,n,keep)=>document.querySelectorAll(sel).forEach(e=>{
+ const t=[...e.childNodes].find(c=>c.nodeType==3&&re.test(c.data));if(!t)return;
+ const s=document.createElement('span');s.innerHTML=ic(n);
+ t.data=keep?t.data.replace(re,''):'';e.insertBefore(s,n=='next'?t.nextSibling:t)});
+function icons(){
+ swap('.head-side button',/‹/,'back');swap('.head-side button',/•••/,'more');
+ swap('.ios nav button',/‹ /,'back',1);swap('.cell em',/ ?›/,'next',1);
+ swap('.sheet button',/＋ /,'plus',1);swap('.story-close',/×/,'x');
+ swap('.row-main b',/⌁ /,'pin',1);swap('.loc-pin',/⌖/,'map');swap('.loc-arrow',/↗/,'out');
+}
+const preview0=preview;
+preview=(p,t,at)=>preview0(p,t.replace(/^🎤 /,''),at);
+
+/* Indikator mengetik */
+function typingDots(){
+ const box=document.querySelector('.chat-head')?.parentElement.querySelector('.scroll');if(!box)return;
+ const on=/mengetik/.test(document.querySelector('.identity small')?.textContent);
+ let d=box.querySelector('.typing');
+ if(!on)return d?.remove();
+ if(!d)d=h('div',{class:'typing','aria-label':'Sedang mengetik'},h('i'),h('i'),h('i'));
+ if(box.lastElementChild!==d){box.append(d);box.scrollTop=box.scrollHeight}
+}
+
+/* Tombol ke pesan terbaru */
+const down=h('button',{id:'down','aria-label':'Ke pesan terbaru'});down.innerHTML=ic('down');document.body.append(down);
+let box;
+down.onclick=()=>box?.scrollTo({top:box.scrollHeight,behavior:'smooth'});
+document.addEventListener('scroll',e=>{const t=e.target;if(!t.matches?.('.scroll')||!t.querySelector('.msg'))return;box=t;down.style.display=t.scrollHeight-t.scrollTop-t.clientHeight>200?'grid':'none'},true);
+
+new MutationObserver(()=>{icons();typingDots();if(!app.classList.contains('open'))down.style.display='none'})
+ .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+icons();
+
+/* Geser kanan untuk balas, ketuk dua kali untuk tapback */
+const openMenu=b=>b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+document.addEventListener('dblclick',e=>{const b=e.target.closest('.scroll .msg .bub');if(b)openMenu(b)});
+let s;
+const reset=()=>{if(s){s.b.style.transform='';s=null}};
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('.scroll .msg .bub');if(b&&!e.target.closest('.voice'))s={b,x:e.clientX,y:e.clientY,d:0}});
+document.addEventListener('pointermove',e=>{if(!s)return;const x=e.clientX-s.x;if(Math.abs(e.clientY-s.y)>30)return reset();s.d=Math.max(0,Math.min(70,x));s.b.style.transform=`translateX(${s.d}px)`});
+document.addEventListener('pointerup',()=>{if(s&&s.d>55){openMenu(s.b);[...document.querySelectorAll('.context-pop>button')].find(x=>x.textContent=='Reply')?.click()}reset()});
+document.addEventListener('pointercancel',reset);
+})();
+</script>
 </body></html>
