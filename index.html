@@ -297,7 +297,7 @@ async function openChat(peer){
   if(m.fx&&!m.del&&!played.has(id)&&Date.now()-m.t<10000){played.add(id);if(m.fx=='balloon')balloons();else b.classList.add('fx-'+m.fx)}
   let timer=null,pressX=0,pressY=0,longFired=false;b.oncontextmenu=e=>{e.preventDefault();longFired=true;menu(id)};b.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;longFired=false;pressX=e.clientX;pressY=e.clientY;timer=setTimeout(()=>{longFired=true;menu(id)},520)};b.onpointermove=e=>{if(Math.abs(e.clientX-pressX)>9||Math.abs(e.clientY-pressY)>9)clearTimeout(timer)};b.onpointerup=b.onpointercancel=()=>clearTimeout(timer);b.onclick=e=>{if(longFired){e.preventDefault();e.stopPropagation();longFired=false}};
   const st=sending.has(id)?'Mengirim…':group?'Terkirim':read>=m.t?'Dibaca':delivered>=m.t?'Tersampaikan':'Terkirim';
-  const day=new Date(m.t).toDateString();el.dataset.day=day;
+  const day=new Date(m.t).toDateString();el.dataset.day=day;el.dataset.time=time(m.t);if(m.fx=='ink'&&!m.del){b.classList.add('ink');b.addEventListener('click',()=>{b.classList.add('show');setTimeout(()=>b.classList.remove('show'),4000)})}
   el.replaceChildren(...(el.previousElementSibling?.dataset.day!=day?[h('small',{class:'sep'},new Date(m.t).toLocaleDateString('id',{weekday:'long',day:'numeric',month:'long'}))]:[]),b,h('small',{},[Object.values(react[id]||{}).join(''),time(m.t),m.edited?'diedit':'',mine?st:''].filter(Boolean).join(' ')))}
  const all=()=>Object.keys(msgs).forEach(draw);
  function closeMessageMenu(){
@@ -315,7 +315,7 @@ async function openChat(peer){
   const rect=bubble.getBoundingClientRect();
   const pop=h('div',{class:'context-pop'});
   const dim=h('div',{class:'context-dim',onclick:closeMessageMenu});
-  const reactions=h('div',{class:'reaction-row'},...['love','like','down','haha','!!','?'].map(x=>btn(rx(x),async()=>{try{await R(`${base}/react/${id}/${me.uid}`).set(x)}catch(e){err(e)}closeMessageMenu()})));
+  const reactions=h('div',{class:'reaction-row'},...['love','like','down','haha','!!','?'].map(x=>btn(rx(x),async()=>{try{const cur=react[id]?.[me.uid];await R(`${base}/react/${id}/${me.uid}`).set((OLD[cur]||cur)===x?null:x)}catch(e){err(e)}closeMessageMenu()})));
   pop.append(reactions);
   const action=(title,ico,fn,danger=false)=>{
    const b=h('button',{class:danger?'menu-danger':''},svgIcon(ico,21),h('span',{},title));
@@ -330,7 +330,7 @@ async function openChat(peer){
   if(!m.del)pop.append(action('Pin','pin',()=>R(base+'/pin').set(id)));
   if(mine&&!m.url)pop.append(action('Edit','edit',()=>{edit=id;inp.value=m.text||'';note.textContent='Mengedit pesan';inp.focus()}));
   if(mine)pop.append(action('Delete','trash',async()=>{if(confirm('Hapus pesan untuk semua?')){await ref.update({del:true,text:'',img:null,url:null,kind:null,name:null,reply:null});if(latest(id))await preview(peer,'Pesan dihapus',m.t)}},true));
-  if(!mine)pop.append(action('Hide for me','trash',()=>R(`hidden/${me.uid}/${id}`).set(true),true));
+  pop.append(action('Hide for me','trash',()=>R(`hidden/${me.uid}/${id}`).set(true),true));
 
   target.classList.add('context-target');app.classList.add('context-active');
   document.body.append(dim,pop);
@@ -526,7 +526,7 @@ const open0=openChat;
 openChat=async function(peer){
  close_();await open0(peer);
  if(current!=cidOf(peer))return;
- const bar=chatPane.querySelector('.bar'),inp=bar.querySelector('input'),mic=bar.querySelector('[title="Pesan suara"]');
+ const bar=chatPane.querySelector('.bar'),inp=bar.querySelector('input:not([type=file])'),mic=bar.querySelector('[title="Pesan suara"]');
  inp.placeholder='iMessage';
  const sync=()=>setTimeout(()=>bar.classList.toggle('typed',!!inp.value.trim()));
  inp.addEventListener('input',sync);inp.addEventListener('keyup',sync);bar.addEventListener('click',sync);
@@ -538,7 +538,7 @@ openChat=async function(peer){
 /* ---------- Bubble, tapback, status ---------- */
 function polish(){
  document.querySelectorAll('.bub audio').forEach(player);
- const list=[...document.querySelectorAll('.scroll>.msg')],lastMe=list.filter(e=>e.classList.contains('me')).pop();
+ const list=[...document.querySelectorAll('.scroll>.msg:not([hidden])')],lastMe=list.filter(e=>e.classList.contains('me')).pop();
  list.forEach((e,i)=>{
   const prev=list[i-1],next=list[i+1],bub=e.querySelector('.bub'),foot=e.lastElementChild;if(!bub||!foot)return;
   const samePrev=!!prev&&prev.classList.contains('me')===e.classList.contains('me')&&!e.querySelector('.sep')&&e.dataset.day===prev.dataset.day;
@@ -603,9 +603,6 @@ const st=document.createElement('style');st.textContent=`
 .msg:has(.loc-card) .bub{padding:5px!important}
 
 .cell>.av{flex:none;width:60px;height:60px;overflow:hidden}
-.bar:has(input:placeholder-shown)>.send-button{display:none!important}
-.bar:has(input:not(:placeholder-shown)) [title="Pesan suara"]{display:none!important}
-.bar:has(input:not(:placeholder-shown))>.send-button{display:grid!important}
 .msg.tail .bub::before,.msg.tail .bub::after{content:"";position:absolute;bottom:0;height:18px;clip-path:none}
 .msg.tail:not(.me) .bub::before{left:-6px;right:auto;width:18px;background:var(--in);border-radius:0 0 15px 0}
 .msg.tail:not(.me) .bub::after{left:-20px;right:auto;width:20px;background:var(--bg);border-radius:0 0 10px 0}
@@ -627,7 +624,7 @@ document.head.append(st);
 
 function balloons(){for(let i=0;i<12;i++){const e=h('span',{class:'balloon',style:`left:${Math.random()*90}%;animation-delay:${Math.random()}s;color:hsl(${i*47},85%,60%)`});e.innerHTML='<svg width="50" height="90" viewBox="0 0 50 90"><ellipse cx="25" cy="30" rx="23" ry="29" fill="currentColor"/><path d="M25 59q-8 15 0 30" fill="none" stroke="gray"/></svg>';document.body.append(e);setTimeout(()=>e.remove(),5000)}}
 let hold,held=false;
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('.bar>.send-button');if(!b)return;held=false;hold=setTimeout(()=>{held=true;sheet(h('b',{},'Kirim dengan efek'),...[['Hentakan','slam'],['Keras','loud'],['Lembut','gentle'],['Balon','balloon']].map(([t,v])=>btn(t,()=>{document.querySelector('.sheet')?.remove();fx=v;held=false;b.click()})))},500)});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('.bar>.send-button');if(!b)return;held=false;hold=setTimeout(()=>{held=true;sheet(h('b',{},'Kirim dengan efek'),...[['Hentakan','slam'],['Keras','loud'],['Lembut','gentle'],['Balon','balloon'],['Tinta tak terlihat','ink']].map(([t,v])=>btn(t,()=>{document.querySelector('.sheet')?.remove();fx=v;held=false;b.click()})))},500)});
 document.addEventListener('pointerup',()=>clearTimeout(hold));
 document.addEventListener('click',e=>{if(held&&e.target.closest('.bar>.send-button')){held=false;e.stopPropagation();e.preventDefault()}},true);
 
@@ -749,12 +746,12 @@ openChat=async function(peer){await open1(peer);if(current!=cidOf(peer))return;
 (()=>{
  const syncComposer=()=>{
   const bar=chatPane?.querySelector('.bar');
-  const input=bar?.querySelector('input');
+  const input=bar?.querySelector('input:not([type=file])');
   if(!bar||!input)return;
   bar.classList.toggle('typed',!!input.value.trim());
  };
  const attachComposer=()=>{
-  const bar=chatPane?.querySelector('.bar'),input=bar?.querySelector('input');
+  const bar=chatPane?.querySelector('.bar'),input=bar?.querySelector('input:not([type=file])');
   if(!bar||!input)return;
   syncComposer();
   input.addEventListener('input',syncComposer);
@@ -776,7 +773,7 @@ openChat=async function(peer){await open1(peer);if(current!=cidOf(peer))return;
 #app .msg .bub::before{content:none!important}
 #app .msg.tail .bub::after{content:""!important;position:absolute;z-index:-1;bottom:0;left:auto;right:-6px;width:17px;height:20px;border-radius:0;transform:none;background:#0a84ff;
  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 20'%3E%3Cpath d='M0 0H11C11 10 13 16 17 19C12 21 6 19 2 15L0 14Z'/%3E%3C/svg%3E") 0 0/100% 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 20'%3E%3Cpath d='M0 0H11C11 10 13 16 17 19C12 21 6 19 2 15L0 14Z'/%3E%3C/svg%3E") 0 0/100% 100%}
-#app .msg.tail:not(.me) .bub::after{right:auto;left:-6px;background:var(--in);transform:scaleX(-1)}
+#app .msg.tail:not(.me) .bub::after{right:auto;left:-6px;background:var(--in);transform:scaleX(-1);transform-origin:center}
 #app .msg .bub.deleted-message::after{content:none!important}
 #app .msg .bub:has(>img:only-child,>video:only-child){padding:0;background:none}
 #app .msg .bub:has(>img:only-child,>video:only-child)::after{content:none!important}
@@ -855,6 +852,73 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest('.scroll .m
 document.addEventListener('pointermove',e=>{if(!s)return;const x=e.clientX-s.x;if(Math.abs(e.clientY-s.y)>30)return reset();s.d=Math.max(0,Math.min(70,x));s.b.style.transform=`translateX(${s.d}px)`});
 document.addEventListener('pointerup',()=>{if(s&&s.d>55){openMenu(s.b);[...document.querySelectorAll('.context-pop>button')].find(x=>x.textContent=='Reply')?.click()}reset()});
 document.addEventListener('pointercancel',reset);
+})();
+</script>
+<style>
+[hidden]{display:none!important}
+.stories .story-avatar .av{margin:0;box-shadow:0 0 0 2px var(--bg)}
+.stories .story-avatar{box-sizing:border-box;flex:none}
+.bub.ink>*{filter:blur(9px);transition:filter .5s}
+.bub.ink{color:transparent;text-shadow:0 0 12px #fff}
+.bub.ink.show{color:#fff;text-shadow:none}
+.bub.ink.show>*{filter:none}
+.msg:not(.me) .bub.ink.show{color:var(--fg)}
+#app .scroll{overflow-x:hidden}
+#app .scroll>.msg{position:relative;transition:transform .2s,opacity .18s}
+#app .scroll>.msg::after{content:attr(data-time);position:absolute;left:100%;bottom:8px;width:60px;text-align:center;font-size:11px;color:var(--sub)}
+#app .scroll.peek>.msg{transform:translateX(-60px)}
+</style>
+<script>
+(()=>{let p;
+const end=()=>{p=null;document.querySelectorAll('.scroll.peek').forEach(e=>e.classList.remove('peek'))};
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.scroll');p=c&&c.querySelector('.msg')&&!e.target.closest('.voice')?{c,x:e.clientX,y:e.clientY}:null});
+document.addEventListener('pointermove',e=>{if(p&&p.x-e.clientX>35&&Math.abs(e.clientY-p.y)<30)p.c.classList.add('peek')});
+document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+document.head.append(h('style',{},'.scroll{touch-action:pan-y}'));
+})();
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+body,button,input,select{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+:root{--ios:cubic-bezier(.32,.72,0,1)}
+#app{overflow:hidden}
+#app .page{animation:from-left .45s var(--ios) backwards}
+#app.open>.page+.page{animation:from-right .45s var(--ios) backwards}
+#app.open>.page+.page.leaving,.ios.leaving{animation:to-right .3s var(--ios) forwards}
+#app>.form{animation:rise .5s var(--ios) backwards}
+.ios{animation:from-right .45s var(--ios) backwards}
+.sheet{animation:fade .25s ease backwards}
+.sheet>div{animation:up .45s var(--ios) backwards}
+.sheet.leaving{animation:fade .25s ease reverse forwards}
+.sheet.leaving>div{animation:up .25s ease reverse forwards}
+.story{animation:zoom .35s var(--ios) backwards}
+#toast:not(:empty){animation:drop .45s var(--ios)}
+.row{animation:rise .4s var(--ios) backwards}
+.tapback{animation:spring .4s cubic-bezier(.3,1.6,.5,1) backwards}
+.context-pop{animation:spring .32s cubic-bezier(.3,1.3,.5,1) backwards}
+@keyframes from-right{from{transform:translateX(100%)}}
+@keyframes from-left{from{transform:translateX(-30%);opacity:.6}}
+@keyframes to-right{to{transform:translateX(100%)}}
+@keyframes rise{from{transform:translateY(16px);opacity:0}}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+@keyframes zoom{from{transform:scale(.85);opacity:0}}
+@keyframes drop{from{transform:translateY(-90px);opacity:0}}
+@keyframes spring{from{transform:scale(.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<script>
+(()=>{let pass=false;
+document.addEventListener('click',e=>{
+ if(pass||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const back=e.target.closest('.chat-head .head-side:first-child button'),set=e.target.closest('.ios nav button'),bg=e.target.matches('.sheet')&&e.target;
+ const el=back?(innerWidth<760&&back.closest('.page')):set?set.closest('.ios'):bg;
+ if(!el)return;
+ e.stopPropagation();e.preventDefault();
+ if(el.classList.contains('leaving'))return;
+ el.classList.add('leaving');
+ setTimeout(()=>{pass=true;(back||set||bg).click();pass=false;el.classList.remove('leaving')},280);
+},true);
 })();
 </script>
 </body></html>
