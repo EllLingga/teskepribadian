@@ -20,6 +20,23 @@ module.exports = async (req, res) => {
     const members = (await val(`chats/${cid}/members`)) || {};
     if (members[uid] !== true) return res.status(403).end();
 
+    if (req.body.call) {
+      const to = String(req.body.to || '');
+      if (to === uid || members[to] !== true) return res.status(403).end();
+      const ring = await val(`ring/${to}`);
+      if (!ring || ring.from !== uid) return res.status(200).json({ sent: 0 });
+      const first = await db.ref(`notified/ring/${ring.id}/${to}`).transaction(v => (v ? undefined : true));
+      const tokens = Object.keys((await val(`fcmTokens/${to}`)) || {});
+      if (!first.committed || !tokens.length) return res.status(200).json({ sent: 0 });
+      const r = await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { type: 'call', peer: uid, title: (await val(`users/${uid}/name`)) || 'Pengguna',
+          body: ring.video ? 'FaceTime Video masuk' : 'FaceTime Audio masuk' },
+        android: { priority: 'high', ttl: 45000 }
+      });
+      return res.status(200).json({ sent: r.successCount });
+    }
+
     // pesan terbaru milik pengirim (maks. 2 menit), diberitahukan sekali saja
     const last = (await db.ref(`chats/${cid}/msgs`).orderByChild('t').limitToLast(10).get()).val() || {};
     const found = Object.entries(last).filter(([, m]) => m.from === uid && !m.del && Date.now() - m.t < 120000).pop();
