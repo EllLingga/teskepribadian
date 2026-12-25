@@ -234,7 +234,7 @@ async function removeAccount(){
  const pw=(await ask('Hapus akun permanen. Ketik password'));if(!pw)return;
  await me.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.email,pw));
  const p=await val(`private/${me.uid}/phone`),o={};
- for(const k of ['users','userChats','contacts','private','status','fav','blocked','hidden','seen','presence'])o[`${k}/${me.uid}`]=null;
+ for(const k of ['users','userChats','contacts','private','status','fav','blocked','hidden','seen','presence','fcmTokens'])o[`${k}/${me.uid}`]=null;
  o['usernames/'+my.username]=null;if(p)o['phones/'+p]=null;
  drop(offs);drop(chatOffs);await R().update(o);await me.delete()}
 async function newGroup(){
@@ -1098,5 +1098,24 @@ function dialog(text,value,input){
  return dlgQueue=dlgQueue.then(open);
 }
 const ask=(text,value)=>dialog(text,value,true),yes=text=>dialog(text);
+</script>
+<script>
+/* notifikasi aplikasi Android */
+(()=>{
+ const prev=preview;
+ preview=async(p,t,at)=>{await prev(p,t,at);
+  try{await fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await me.getIdToken()},body:JSON.stringify({cid:cidOf(p)})})}catch(e){}};
+ if(!window.AndroidApp)return;
+ let saved='';
+ const out=logout;
+ logout=async()=>{const t=AndroidApp.getToken();if(t)await R(`fcmTokens/${me.uid}/${t}`).remove().catch(()=>{});saved='';await out()};
+ setInterval(()=>{
+  if(!me||!app.classList.contains('main'))return;
+  const t=AndroidApp.getToken(),key=me.uid+t;
+  if(t&&key!=saved){saved=key;R(`fcmTokens/${me.uid}/${t}`).set(true).catch(e=>{saved='';err(e)})}
+  AndroidApp.setMuted(JSON.stringify(pref('notif')=='off'?['*']:Object.keys(localStorage).filter(k=>k.startsWith('mute')&&localStorage[k]).map(k=>k.slice(4))));
+  const peer=AndroidApp.takePeer();if(peer)openChat(peer).catch(err);
+ },1500);
+})();
 </script>
 </body></html>
