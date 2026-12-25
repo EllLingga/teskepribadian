@@ -23,6 +23,7 @@ module.exports = async (req, res) => {
     if (req.body.call) {
       const to = String(req.body.to || '');
       if (to === uid || members[to] !== true) return res.status(403).end();
+      if (await val(`users/${to}/noCall`)) return res.status(200).json({ sent: 0 });
       const ring = await val(`ring/${to}`);
       if (!ring || ring.from !== uid) return res.status(200).json({ sent: 0 });
       const first = await db.ref(`notified/ring/${ring.id}/${to}`).transaction(v => (v ? undefined : true));
